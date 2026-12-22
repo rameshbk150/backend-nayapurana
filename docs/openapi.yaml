@@ -1,0 +1,202 @@
+openapi: 3.1.0
+info:
+  title: NayaPurana marketplace operations
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api
+security:
+  - marketplaceSession: []
+paths:
+  /addresses:
+    get: {summary: List owned addresses, responses: {"200": {description: Addresses}}}
+    post: {summary: Save an address, responses: {"201": {description: Address created}}}
+  /addresses/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    put: {summary: Update an owned address, responses: {"200": {description: Address updated}}}
+    delete: {summary: Remove an owned address, responses: {"200": {description: Address removed}}}
+  /checkout/quotes:
+    post:
+      summary: Price an expiring cart snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryType, items]
+              properties:
+                deliveryType: {enum: [local_pickup, home_delivery]}
+                addressId: {type: integer, minimum: 1, description: Required for home delivery}
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [product_id, quantity]
+                    properties:
+                      product_id: {type: integer, minimum: 1}
+                      quantity: {type: integer, minimum: 1, maximum: 10000}
+      responses:
+        "201": {description: Quote with INR amounts as paise strings and seller parcel groups}
+        "409": {description: An item or the delivery method is unavailable}
+  /checkout/orders:
+    post:
+      summary: Place a reviewed order
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quoteId]
+              properties:
+                quoteId: {type: string, format: uuid}
+      responses:
+        "201": {description: Buyer order created}
+        "200": {description: Existing order for this checkout attempt}
+        "409": {description: Cart, quote, price, inventory, or checkout key conflict}
+  /checkout/attempts/{key}:
+    get:
+      summary: Recover a completed checkout after an interrupted response
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {"200": {description: Buyer order reference}, "404": {description: Attempt not found}}
+  /orders:
+    get: {summary: List owned purchases, responses: {"200": {description: Purchases and next cursor}}}
+  /orders/{id}:
+    parameters: [{$ref: "#/components/parameters/purchase"}]
+    get: {summary: Read a purchase and its seller orders, responses: {"200": {description: Purchase}}}
+  /orders/{id}/cancellation-requests:
+    parameters: [{$ref: "#/components/parameters/purchase"}]
+    post:
+      summary: Cancel one eligible seller order in the purchase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sellerOrderId, reason]
+              properties:
+                sellerOrderId: {type: integer}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses: {"200": {description: Cancelled}, "409": {description: Order ineligible for cancellation}}
+  /orders/{id}/tracking:
+    parameters: [{$ref: "#/components/parameters/purchase"}]
+    get: {summary: Read a purchase's parcels and tracking, responses: {"200": {description: Shipment snapshots}}}
+  /seller/orders:
+    get: {summary: List fulfillment work for the authenticated seller, responses: {"200": {description: Seller orders}}}
+  /seller/orders/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {summary: Read a seller order, responses: {"200": {description: Seller order and history}}}
+  /seller/orders/{id}/{action}:
+    parameters:
+      - {$ref: "#/components/parameters/id"}
+      - {name: action, in: path, required: true, schema: {enum: [confirm, pack, ready, reject, complete-pickup, shipments]}}
+    post: {summary: Change order fulfillment or book the parcel, responses: {"200": {description: Updated}}}
+  /shipments/{id}/events:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {summary: Read an owned shipment's history, responses: {"200": {description: Events}}}
+  /shipments/{id}/location:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {summary: Read the latest permitted location, responses: {"200": {description: Location or null}}}
+  /driver/assignments:
+    get: {summary: List deliveries assigned to the signed-in driver, responses: {"200": {description: Assignments}}}
+  /driver/assignments/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {summary: Read an owned assignment, responses: {"200": {description: Assignment}}}
+  /driver/assignments/{id}/{action}:
+    parameters:
+      - {$ref: "#/components/parameters/id"}
+      - {name: action, in: path, required: true, schema: {enum: [accept, start, tracking, location, cod-collections, exception, complete]}}
+    post: {summary: Accept or perform an authorized delivery action, responses: {"200": {description: Updated}, "201": {description: Tracking session created}}}
+  /driver/assignments/{id}/tracking/{sessionId}:
+    parameters:
+      - {$ref: "#/components/parameters/id"}
+      - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete: {summary: End location sharing, responses: {"200": {description: Location hidden}}}
+  /webhooks/carrier-updates:
+    post:
+      security: [{carrier: []}]
+      summary: Store an authenticated Shiprocket tracking callback
+      responses: {"200": {description: Stored or previously received}, "401": {description: Invalid token}}
+  /support/knowledge:
+    get: {security: [], summary: Search published help articles, responses: {"200": {description: Published results}}}
+  /support/knowledge/{slug}:
+    parameters: [{name: slug, in: path, required: true, schema: {type: string}}]
+    get: {security: [], summary: Read a published article, responses: {"200": {description: Article}}}
+  /support/conversations:
+    get: {summary: List recent conversations, responses: {"200": {description: Conversations}}}
+    post: {summary: Start an owned conversation, responses: {"201": {description: Conversation created}}}
+  /support/conversations/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {summary: Read an owned conversation, responses: {"200": {description: Conversation and messages}}}
+  /support/conversations/{id}/messages/stream:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post:
+      summary: Post a message and stream support events
+      responses:
+        "200":
+          description: Events named delta, done, or error. Human mode sends no model output.
+          content: {text/event-stream: {schema: {type: string}}}
+  /support/tickets:
+    get: {summary: List owned tickets, responses: {"200": {description: Tickets}}}
+    post: {summary: Open an approved human support ticket, responses: {"201": {description: Ticket created}}}
+  /support/tickets/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {summary: Read an owned ticket and conversation, responses: {"200": {description: Ticket}}}
+  /admin/shipments:
+    get: {security: [{staffSession: []}], summary: List shipments with delivery.read, responses: {"200": {description: Shipments}}}
+  /admin/shipments/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {security: [{staffSession: []}], summary: Inspect a shipment, responses: {"200": {description: Shipment and carrier jobs}}}
+  /admin/shipments/{id}/assignments:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post: {security: [{staffSession: [], adminRequest: []}], summary: Assign or revoke a manual driver, responses: {"200": {description: Assignment result}}}
+  /admin/shipments/{id}/carrier-rates:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {security: [{staffSession: []}], summary: Look up Shiprocket coverage and rates, responses: {"200": {description: Courier options}}}
+  /admin/shipments/{id}/carrier:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    put: {security: [{staffSession: [], adminRequest: []}], summary: Link an existing carrier booking, responses: {"200": {description: Linked}}}
+  /admin/shipments/{id}/carrier-actions/{kind}:
+    parameters:
+      - {$ref: "#/components/parameters/id"}
+      - {name: kind, in: path, required: true, schema: {enum: [book, pickup, cancel]}}
+    post: {security: [{staffSession: [], adminRequest: []}], summary: Request a queued carrier action, responses: {"202": {description: Enqueued}}}
+  /admin/delivery-agents:
+    get: {security: [{staffSession: []}], summary: List delivery agents, responses: {"200": {description: Agents}}}
+  /admin/delivery-agents/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    put: {security: [{staffSession: [], adminRequest: []}], summary: Enable or disable a marketplace delivery agent, responses: {"200": {description: Updated}}}
+  /admin/support/tickets:
+    get: {security: [{staffSession: []}], summary: List permitted staff tickets, responses: {"200": {description: Tickets}}}
+  /admin/support/tickets/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get: {security: [{staffSession: []}], summary: Inspect a support ticket, responses: {"200": {description: Ticket and history}}}
+    patch: {security: [{staffSession: [], adminRequest: []}], summary: Claim, transfer, or resolve a ticket, responses: {"200": {description: Updated}}}
+  /admin/support/tickets/{id}/replies:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post: {security: [{staffSession: [], adminRequest: []}], summary: Post an assigned staff reply, responses: {"201": {description: Reply created}}}
+  /admin/support/knowledge:
+    get: {security: [{staffSession: []}], summary: Read article versions with support.knowledge, responses: {"200": {description: Latest drafts and publication status}}}
+  /admin/support/knowledge/{slug}:
+    parameters: [{name: slug, in: path, required: true, schema: {type: string}}]
+    put: {security: [{staffSession: [], adminRequest: []}], summary: Draft or publish a new version, responses: {"200": {description: Saved}}}
+  /admin/support/ai-usage:
+    get: {security: [{staffSession: []}], summary: Read aggregate AI usage with support.ai_usage, responses: {"200": {description: Usage by model and status}}}
+components:
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    purchase: {name: id, in: path, required: true, schema: {type: string}, description: Buyer UUID or legacy numeric order ID}
+  securitySchemes:
+    marketplaceSession: {type: apiKey, in: cookie, name: access_token}
+    staffSession: {type: apiKey, in: cookie, name: admin_session}
+    adminRequest: {type: apiKey, in: header, name: X-Admin-Request, description: Send the value 1 and the configured staff origin on writes}
+    carrier: {type: apiKey, in: header, name: x-api-key}

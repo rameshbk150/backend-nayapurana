@@ -16,6 +16,8 @@ const permissionsRoutes = require('../modules/roles/permissions.routes');
 const auditRoutes = require('../modules/audit/audit.routes');
 const securityRoutes = require('../modules/security/security.routes');
 const settingsRoutes = require('../modules/settings/settings.routes');
+const shippingRoutes = require('../modules/shipping/shipping.routes');
+const supportRoutes = require('../modules/support/support.routes');
 
 const router = express.Router();
 
@@ -37,5 +39,7 @@ router.use('/audit', auditRoutes);
 router.use('/audit-logs', auditRoutes);
 router.use('/security', securityRoutes);
 router.use('/settings', settingsRoutes);
+router.use('/support', supportRoutes);
+router.use(shippingRoutes);
 
 module.exports = router;

@@ -2,21 +2,12 @@ import { createHash } from "node:crypto";
 import pool from "../config/db.js";
 import ApiError from "../utils/ApiError.js";
 import { getCheckoutProducts } from "./product.model.js";
+import { formatAmount, maximumOrderPaise, toPaise } from "../shared/money.js";
 
 const orderColumns = "id, order_number, total_amount, delivery_type, order_status, payment_status, created_at";
 const pageSize = 25;
-const maximumTotal = 999999999999n;
 
-function toPaise(amount) {
-  return BigInt(amount.replace(".", ""));
-}
-
-function formatAmount(paise) {
-  const digits = paise.toString().padStart(3, "0");
-  return digits.slice(0, -2) + "." + digits.slice(-2);
-}
-
-async function attachItems(connection, orders) {
+export async function attachItems(connection, orders) {
   if (!orders.length) return orders;
 
   const ids = orders.map((order) => order.id);
@@ -43,7 +34,7 @@ export async function getBuyerOrders(buyerId, before) {
   };
 }
 
-function makeOrderGroups(items, products, buyerId) {
+export function makeOrderGroups(items, products, buyerId) {
   const byId = new Map(products.map((product) => [product.id, product]));
   const groups = new Map();
 
@@ -58,7 +49,7 @@ function makeOrderGroups(items, products, buyerId) {
 
     const group = groups.get(product.seller_id) ?? { total: 0n, lines: [] };
     group.total += toPaise(product.price) * BigInt(item.quantity);
-    if (group.total > maximumTotal) {
+    if (group.total > maximumOrderPaise) {
       throw new ApiError(400, "The total for one seller is too large. Reduce the quantity and try again.");
     }
     group.lines.push({ ...item, product_name: product.name });

@@ -21,6 +21,12 @@ import productRoutes from "./routes/product.routes.js";
 import wishlistRoutes from "./routes/wishlist.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
+import addresses from "./modules/addresses/addresses.routes.js";
+import checkout from "./modules/checkout/checkout.routes.js";
+import { buyerOrders, sellerOrders } from "./modules/orders/orders.routes.js";
+import { driver, sellerShipping, tracking } from "./modules/delivery/delivery.routes.js";
+import carrierWebhook from "./modules/delivery/carrier-webhook.js";
+import support from "./modules/support/support.routes.js";
 
 import {
   apiLimiter
@@ -83,11 +89,12 @@ app.use(
       "OPTIONS"
     ],
 
-    allowedHeaders: ["Content-Type"]
+    allowedHeaders: ["Content-Type", "Idempotency-Key"]
   })
 );
 
 app.use(express.json({ limit: "200kb" }));
+app.use("/api/webhooks", carrierWebhook);
 
 const serveProductImages = express.static(productImageDirectory, {
   index: false,
@@ -131,6 +138,13 @@ app.use("/api/products", productRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api", tracking);
+app.use("/api/addresses", addresses);
+app.use("/api/checkout", checkout);
+app.use("/api/orders", buyerOrders);
+app.use("/api/seller/orders", sellerShipping, sellerOrders);
+app.use("/api/driver", driver);
+app.use("/api/support", support);
 
 
 // Error handling

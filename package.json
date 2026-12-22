@@ -7,6 +7,8 @@
     "test": "node --test",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "migrate:marketplace": "node scripts/migrate-marketplace.js",
+    "worker": "node src/worker.js",
     "admin:grant": "node scripts/grant-admin.js",
     "create-superadmin": "node scripts/create-superadmin.cjs"
   },

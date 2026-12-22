@@ -4,6 +4,7 @@ import app from "./app.js";
 import env from "./config/env.js";
 import pool, { connectDB } from "./config/db.js";
 import { initializeSocket } from "./config/socket.js";
+import { startOperations } from "./workers/operations.worker.js";
 
 const startServer = async () => {
   try {
@@ -11,6 +12,7 @@ const startServer = async () => {
 
     const httpServer = createServer(app);
     const io = initializeSocket(httpServer);
+    const stopOperations = startOperations(io, env.MARKETPLACE_JOBS_IN_API === "true");
 
     httpServer.listen(env.PORT, () => {
       console.log("NayaPurana API running");
@@ -25,6 +27,7 @@ const startServer = async () => {
       shuttingDown = true;
 
       try {
+        await stopOperations();
         await io.close();
         await pool.end();
       } catch (error) {
