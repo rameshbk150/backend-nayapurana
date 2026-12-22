@@ -1,0 +1,41 @@
+const express = require('express');
+const authRoutes = require('../modules/auth/auth.routes');
+const dashboardRoutes = require('../modules/dashboard/dashboard.routes');
+const analyticsRoutes = require('../modules/dashboard/analytics.routes');
+const usersRoutes = require('../modules/users/users.routes');
+const buyersRoutes = require('../modules/buyers/buyers.routes');
+const sellersRoutes = require('../modules/sellers/sellers.routes');
+const productsRoutes = require('../modules/products/products.routes');
+const categoriesRoutes = require('../modules/categories/categories.routes');
+const ordersRoutes = require('../modules/orders/orders.routes');
+const wishlistRoutes = require('../modules/users/wishlist.routes');
+const financeRoutes = require('../modules/orders/finance.routes');
+const staffRoutes = require('../modules/staff/staff.routes');
+const rolesRoutes = require('../modules/roles/roles.routes');
+const permissionsRoutes = require('../modules/roles/permissions.routes');
+const auditRoutes = require('../modules/audit/audit.routes');
+const securityRoutes = require('../modules/security/security.routes');
+const settingsRoutes = require('../modules/settings/settings.routes');
+
+const router = express.Router();
+
+router.use('/auth', authRoutes);
+router.use('/dashboard', dashboardRoutes);
+router.use('/analytics', analyticsRoutes);
+router.use('/users', usersRoutes);
+router.use('/buyers', buyersRoutes);
+router.use('/sellers', sellersRoutes);
+router.use('/products', productsRoutes);
+router.use('/categories', categoriesRoutes);
+router.use('/orders', ordersRoutes);
+router.use('/wishlist', wishlistRoutes);
+router.use('/finance', financeRoutes);
+router.use('/staff', staffRoutes);
+router.use('/roles', rolesRoutes);
+router.use('/permissions', permissionsRoutes);
+router.use('/audit', auditRoutes);
+router.use('/audit-logs', auditRoutes);
+router.use('/security', securityRoutes);
+router.use('/settings', settingsRoutes);
+
+module.exports = router;
